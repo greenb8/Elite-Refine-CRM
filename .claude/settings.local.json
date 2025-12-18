@@ -5,7 +5,6 @@
       "Bash(claude mcp add:*)",
       "Bash(npx next build)",
       "Bash(Get-ChildItem -Recurse -Force -ErrorAction SilentlyContinue)",
-      "Bash(Where-Object { $_Name -like \"*nul*\" })",
       "Bash(Select-Object FullName)"
     ]
   },
