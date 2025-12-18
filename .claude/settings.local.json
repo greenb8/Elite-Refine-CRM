@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(claude mcp add hyperbrowserai-mcp -- npx -y @smithery/cli@latest run @hyperbrowserai/mcp --key 228d9556-d304-4105-8103-25d41ab26de0)",
+      "Bash(claude mcp add:*)",
+      "Bash(npx next build)",
+      "Bash(Get-ChildItem -Recurse -Force -ErrorAction SilentlyContinue)",
+      "Bash(Where-Object { $_Name -like \"*nul*\" })",
+      "Bash(Select-Object FullName)"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "supabase"
+  ]
+}

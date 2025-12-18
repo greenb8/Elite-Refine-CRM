@@ -1,0 +1,370 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum UserRole {
+  user
+  admin
+  manager
+}
+
+enum ContactStatus {
+  active
+  inactive
+  lead
+}
+
+enum DealStage {
+  lead
+  qualified
+  proposal
+  negotiation
+  won
+  lost
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum TaskStatus {
+  todo
+  in_progress
+  completed
+  cancelled
+}
+
+enum ActivityType {
+  note
+  call
+  email
+  meeting
+  task_created
+  task_completed
+  deal_stage_change
+  contact_created
+  company_created
+}
+
+enum LeadStatus {
+  new
+  contacted
+  site_visit_scheduled
+  estimate_sent
+  follow_up
+  won
+  lost
+}
+
+enum LeadSource {
+  website
+  referral
+  linkedin
+  cold_call
+  trade_show
+  advertisement
+  email_campaign
+  other
+}
+
+enum PropertyType {
+  billing
+  service
+}
+
+// ============================================
+// MODELS
+// ============================================
+
+model Profile {
+  id         String   @id @db.Uuid
+  email      String
+  full_name  String?
+  avatar_url String?
+  role       UserRole @default(user)
+  phone      String?
+  timezone   String   @default("UTC")
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  owned_companies   Company[]  @relation("CompanyOwner")
+  created_companies Company[]  @relation("CompanyCreator")
+  owned_contacts    Contact[]  @relation("ContactOwner")
+  created_contacts  Contact[]  @relation("ContactCreator")
+  owned_deals       Deal[]     @relation("DealOwner")
+  created_deals     Deal[]     @relation("DealCreator")
+  owned_tasks       Task[]     @relation("TaskOwner")
+  assigned_tasks    Task[]     @relation("TaskAssignee")
+  created_tasks     Task[]     @relation("TaskCreator")
+  owned_leads       Lead[]     @relation("LeadOwner")
+  created_leads     Lead[]     @relation("LeadCreator")
+  activities        Activity[]
+
+  @@map("profiles")
+}
+
+model Company {
+  id                  String   @id @default(uuid()) @db.Uuid
+  name                String
+  industry            String?
+  size                String?
+  website             String?
+  phone               String?
+  email               String?
+  address_street      String?
+  address_city        String?
+  address_state       String?
+  address_postal_code String?
+  address_country     String?
+  description         String?
+  logo_url            String?
+  owner_id            String?  @db.Uuid
+  created_by          String?  @db.Uuid
+  created_at          DateTime @default(now()) @db.Timestamptz
+  updated_at          DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  owner      Profile?   @relation("CompanyOwner", fields: [owner_id], references: [id], onDelete: SetNull)
+  creator    Profile?   @relation("CompanyCreator", fields: [created_by], references: [id], onDelete: SetNull)
+  contacts   Contact[]
+  deals      Deal[]
+  tasks      Task[]
+  activities Activity[]
+
+  @@index([owner_id])
+  @@index([name])
+  @@map("companies")
+}
+
+model Contact {
+  id                  String        @id @default(uuid()) @db.Uuid
+  first_name          String
+  last_name           String
+  email               String?
+  phone               String?
+  mobile              String?
+  job_title           String?
+  department          String?
+  company_id          String?       @db.Uuid
+  avatar_url          String?
+  linkedin_url        String?
+  twitter_url         String?
+  address_street      String?
+  address_city        String?
+  address_state       String?
+  address_postal_code String?
+  address_country     String?
+  notes               String?
+  status              ContactStatus @default(active)
+  lead_source         String?
+  owner_id            String?       @db.Uuid
+  created_by          String?       @db.Uuid
+  created_at          DateTime      @default(now()) @db.Timestamptz
+  updated_at          DateTime      @updatedAt @db.Timestamptz
+
+  // Relations
+  company    Company?   @relation(fields: [company_id], references: [id], onDelete: SetNull)
+  owner      Profile?   @relation("ContactOwner", fields: [owner_id], references: [id], onDelete: SetNull)
+  creator    Profile?   @relation("ContactCreator", fields: [created_by], references: [id], onDelete: SetNull)
+  deals      Deal[]
+  tasks      Task[]
+  activities Activity[]
+  leads      Lead[]
+  properties Property[]
+
+  @@index([company_id])
+  @@index([owner_id])
+  @@index([email])
+  @@index([last_name, first_name])
+  @@map("contacts")
+}
+
+model Deal {
+  id                  String    @id @default(uuid()) @db.Uuid
+  title               String
+  description         String?
+  stage               DealStage @default(lead)
+  value               Decimal   @default(0) @db.Decimal(15, 2)
+  currency            String    @default("USD")
+  probability         Int       @default(0)
+  expected_close_date DateTime? @db.Date
+  actual_close_date   DateTime? @db.Date
+  company_id          String?   @db.Uuid
+  contact_id          String?   @db.Uuid
+  owner_id            String?   @db.Uuid
+  created_by          String?   @db.Uuid
+  lost_reason         String?
+  notes               String?
+  stage_updated_at    DateTime  @default(now()) @db.Timestamptz
+  created_at          DateTime  @default(now()) @db.Timestamptz
+  updated_at          DateTime  @updatedAt @db.Timestamptz
+
+  // Relations
+  company         Company?   @relation(fields: [company_id], references: [id], onDelete: SetNull)
+  contact         Contact?   @relation(fields: [contact_id], references: [id], onDelete: SetNull)
+  owner           Profile?   @relation("DealOwner", fields: [owner_id], references: [id], onDelete: SetNull)
+  creator         Profile?   @relation("DealCreator", fields: [created_by], references: [id], onDelete: SetNull)
+  tasks           Task[]
+  activities      Activity[]
+  converted_leads Lead[]
+
+  @@index([stage])
+  @@index([company_id])
+  @@index([contact_id])
+  @@index([owner_id])
+  @@index([expected_close_date])
+  @@map("deals")
+}
+
+model Task {
+  id           String       @id @default(uuid()) @db.Uuid
+  title        String
+  description  String?
+  priority     TaskPriority @default(medium)
+  status       TaskStatus   @default(todo)
+  due_date     DateTime?    @db.Timestamptz
+  due_time     DateTime?    @db.Time
+  reminder_at  DateTime?    @db.Timestamptz
+  completed_at DateTime?    @db.Timestamptz
+  deal_id      String?      @db.Uuid
+  contact_id   String?      @db.Uuid
+  company_id   String?      @db.Uuid
+  assignee_id  String?      @db.Uuid
+  owner_id     String?      @db.Uuid
+  created_by   String?      @db.Uuid
+  created_at   DateTime     @default(now()) @db.Timestamptz
+  updated_at   DateTime     @updatedAt @db.Timestamptz
+
+  // Relations
+  deal       Deal?      @relation(fields: [deal_id], references: [id], onDelete: SetNull)
+  contact    Contact?   @relation(fields: [contact_id], references: [id], onDelete: SetNull)
+  company    Company?   @relation(fields: [company_id], references: [id], onDelete: SetNull)
+  assignee   Profile?   @relation("TaskAssignee", fields: [assignee_id], references: [id], onDelete: SetNull)
+  owner      Profile?   @relation("TaskOwner", fields: [owner_id], references: [id], onDelete: SetNull)
+  creator    Profile?   @relation("TaskCreator", fields: [created_by], references: [id], onDelete: SetNull)
+  activities Activity[]
+
+  @@index([assignee_id])
+  @@index([deal_id])
+  @@index([contact_id])
+  @@index([due_date])
+  @@index([status])
+  @@map("tasks")
+}
+
+model Activity {
+  id          String       @id @default(uuid()) @db.Uuid
+  type        ActivityType
+  title       String
+  description String?
+  metadata    Json         @default("{}")
+  deal_id     String?      @db.Uuid
+  contact_id  String?      @db.Uuid
+  company_id  String?      @db.Uuid
+  task_id     String?      @db.Uuid
+  user_id     String?      @db.Uuid
+  created_at  DateTime     @default(now()) @db.Timestamptz
+
+  // Relations
+  deal    Deal?    @relation(fields: [deal_id], references: [id], onDelete: Cascade)
+  contact Contact? @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  task    Task?    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user    Profile? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([deal_id])
+  @@index([contact_id])
+  @@index([company_id])
+  @@index([user_id])
+  @@index([created_at(sort: Desc)])
+  @@map("activities")
+}
+
+model Lead {
+  id                String      @id @default(uuid()) @db.Uuid
+
+  // Link to contact (required - lead always has a contact)
+  contact_id        String      @db.Uuid
+
+  // Lead-specific fields
+  status            LeadStatus  @default(new)
+  source            LeadSource?
+  score             Int         @default(0) // 0-100 lead quality score
+
+  // Service interest
+  service_interest  String?
+  estimated_value   Decimal?    @db.Decimal(15, 2)
+
+  // Notes and description
+  description       String?
+
+  // Conversion tracking
+  converted_at      DateTime?   @db.Timestamptz
+  converted_deal_id String?     @db.Uuid
+
+  // Ownership & audit
+  owner_id          String?     @db.Uuid
+  created_by        String?     @db.Uuid
+  created_at        DateTime    @default(now()) @db.Timestamptz
+  updated_at        DateTime    @updatedAt @db.Timestamptz
+
+  // Relations
+  contact        Contact  @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+  owner          Profile? @relation("LeadOwner", fields: [owner_id], references: [id], onDelete: SetNull)
+  creator        Profile? @relation("LeadCreator", fields: [created_by], references: [id], onDelete: SetNull)
+  converted_deal Deal?    @relation(fields: [converted_deal_id], references: [id], onDelete: SetNull)
+
+  @@index([contact_id])
+  @@index([status])
+  @@index([owner_id])
+  @@index([created_at(sort: Desc)])
+  @@map("leads")
+}
+
+model Property {
+  id           String       @id @default(uuid()) @db.Uuid
+
+  // Link to contact (required)
+  contact_id   String       @db.Uuid
+
+  // Address type
+  address_type PropertyType @default(service)
+  is_primary   Boolean      @default(false)
+
+  // Property identification
+  property_name String?
+
+  // Address fields
+  street       String
+  city         String
+  state        String?
+  postal_code  String?
+  country      String       @default("USA")
+
+  // Additional info
+  notes        String?
+
+  // Audit
+  created_at   DateTime     @default(now()) @db.Timestamptz
+  updated_at   DateTime     @updatedAt @db.Timestamptz
+
+  // Relations
+  contact      Contact      @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+
+  @@index([contact_id])
+  @@index([address_type])
+  @@map("properties")
+}
